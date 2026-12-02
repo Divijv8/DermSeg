@@ -17,6 +17,35 @@ from tensorflow.keras.models import Sequential
 INPUT_SIZE = 224
 NUM_CLASSES = 2
 
+# Decoder block 9 runs attention over 112x112 = 12,544 positions: the full
+# attention matrix is 12544^2 x 2 heads x 4 B ~= 1.26 GB (plus softmax copies),
+# which crashes small servers. Chunking over query rows gives the identical
+# result with a tiny fraction of the memory.
+CHUNKED_ATTENTION = True
+QUERY_CHUNK = 512
+
+
+def chunked_mha(mha, query, key, value):
+    """Same math as keras MultiHeadAttention(query, value, key=key) with no mask
+    and no dropout (attention over all spatial axes), computed in query chunks."""
+    q = mha._query_dense(query)   # (B, H, W, heads, dk)
+    k = mha._key_dense(key)
+    v = mha._value_dense(value)   # (B, H, W, heads, dv)
+    shp = tf.shape(q)
+    b, h, w, nh = shp[0], shp[1], shp[2], shp[3]
+    dk, dv = q.shape[-1], v.shape[-1]
+    q = tf.reshape(q, [b, h * w, nh, dk]) * (1.0 / float(np.sqrt(dk)))
+    k = tf.reshape(k, [b, h * w, nh, dk])
+    v = tf.reshape(v, [b, h * w, nh, dv])
+    n = q.shape[1] if q.shape[1] is not None else int(h * w)
+    outs = []
+    for s in range(0, n, QUERY_CHUNK):
+        scores = tf.einsum('bqhd,bkhd->bhqk', q[:, s:s + QUERY_CHUNK], k)
+        probs = tf.nn.softmax(scores, axis=-1)
+        outs.append(tf.einsum('bhqk,bkhd->bqhd', probs, v))
+    o = tf.reshape(tf.concat(outs, axis=1), [b, h, w, nh, dv])
+    return mha._output_dense(o)
+
 
 def build_fct_resnet50(input_size=INPUT_SIZE, num_classes=NUM_CLASSES):
     training = True  # kept identical to training code; all drop rates are 0 so it is a no-op
@@ -69,7 +98,10 @@ def build_fct_resnet50(input_size=INPUT_SIZE, num_classes=NUM_CLASSES):
             q = self.proj_q(x)
             k = self.proj_k(x)
             v = self.proj_v(x)
-            out = self.attn(q, v, key=k)
+            if not self.attn.built or not CHUNKED_ATTENTION:
+                out = self.attn(q, v, key=k)   # first (symbolic) call builds the weights
+            else:
+                out = chunked_mha(self.attn, q, k, v)
             if training:
                 out = self.drop(out)
             return out
