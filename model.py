@@ -157,9 +157,17 @@ def build_fct_resnet50(input_size=INPUT_SIZE, num_classes=NUM_CLASSES):
 
 
 def load_model(weights_path):
+    """Load either the original Keras .weights.h5 or the compact float16 .npz
+    (model weights only, in model.get_weights() order — see kaggle_shrink_weights.py)."""
     keras.backend.clear_session()  # reset auto layer-name counters so names match the checkpoint
     model = build_fct_resnet50()
-    model.load_weights(weights_path)
+    if weights_path.endswith(".npz"):
+        with np.load(weights_path) as z:
+            weights = [z[f"w{i}"].astype(np.float32) for i in range(len(z.files))]
+        model.set_weights(weights)
+        del weights
+    else:
+        model.load_weights(weights_path)
     return model
 
 

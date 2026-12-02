@@ -13,7 +13,7 @@ import numpy as np
 import streamlit as st
 from PIL import Image
 
-WEIGHTS_FILE = "fct_resnet50_final.weights.h5"
+WEIGHTS_FILE = "fct_resnet50_fp16.npz"
 LOCAL_WEIGHTS = os.path.join(os.path.dirname(__file__), "weights", WEIGHTS_FILE)
 DEFAULT_HF_REPO = "Divijv8/dermseg-fct-resnet50"
 
@@ -27,7 +27,7 @@ def _setting(name, default=None):
         return default
 
 
-@st.cache_resource(show_spinner="Loading model (first run downloads ~385 MB of weights)…")
+@st.cache_resource(show_spinner="Loading model (first run downloads ~65 MB of weights)…")
 def get_model():
     from model import load_model
 

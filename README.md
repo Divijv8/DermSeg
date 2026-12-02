@@ -141,14 +141,19 @@ DermSeg/
 
 ## Live Demo / Deployment (free)
 
-The Streamlit app (`app.py`) loads the model defined in `model.py` and pulls the trained
-weights (~385 MB) from the Hugging Face Hub repo `Divijv8/dermseg-fct-resnet50` at startup.
+Live demo: **https://dermseg.streamlit.app/**
 
-1. **Upload weights (on Kaggle, no local bandwidth):** run `kaggle_upload_weights.py` in a
-   Kaggle notebook with the training notebook attached as input and an `HF_TOKEN` secret.
-   It also smoke-tests `model.py` against the weights.
+The Streamlit app (`app.py`) loads the model defined in `model.py` and pulls compact weights
+(`fct_resnet50_fp16.npz`, ~61 MB) from the Hugging Face Hub repo `Divijv8/dermseg-fct-resnet50`.
+The original `.weights.h5` is 385 MB because it also stores Adam optimizer state (252 MB);
+the `.npz` keeps only model weights (large kernels in float16, everything else float32) and
+gives identical Dice (0.8979 on a 30-image check).
+
+1. **Shrink + upload weights (on Kaggle, no local bandwidth):** run `model.py` followed by
+   `kaggle_shrink_weights.py` in a Kaggle notebook with the training notebook attached as input
+   and an `HF_TOKEN` secret. (`kaggle_upload_weights.py` uploads the original `.h5` instead.)
 2. **Deploy:** on [share.streamlit.io](https://share.streamlit.io) → *Create app* → this repo,
    branch `main`, file `app.py`, Python 3.12.
 
 Run locally: `pip install -r requirements.txt && streamlit run app.py`
-(put the weights in `weights/fct_resnet50_final.weights.h5` to skip the download).
+(put `fct_resnet50_fp16.npz` in `weights/` to skip the download).
