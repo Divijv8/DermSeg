@@ -136,3 +136,19 @@ DermSeg/
 - [Full-scale Connected Transformer (FCT)](https://arxiv.org/abs/2206.10637)
 - [Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385)
 - [ISIC 2018 Challenge](https://challenge.isic-archive.com/landing/2018/)
+
+---
+
+## Live Demo / Deployment (free)
+
+The Streamlit app (`app.py`) loads the model defined in `model.py` and pulls the trained
+weights (~385 MB) from the Hugging Face Hub repo `Divijv8/dermseg-fct-resnet50` at startup.
+
+1. **Upload weights (on Kaggle, no local bandwidth):** run `kaggle_upload_weights.py` in a
+   Kaggle notebook with the training notebook attached as input and an `HF_TOKEN` secret.
+   It also smoke-tests `model.py` against the weights.
+2. **Deploy:** on [share.streamlit.io](https://share.streamlit.io) → *Create app* → this repo,
+   branch `main`, file `app.py`, Python 3.12.
+
+Run locally: `pip install -r requirements.txt && streamlit run app.py`
+(put the weights in `weights/fct_resnet50_final.weights.h5` to skip the download).
